@@ -36,6 +36,29 @@ auxiliary_verbs = auxiliary_verbs_ser
 
 stopwords = preprocitions + pronouns + determiners + conjunctions + contractions
 
+def read_preprocessed(file_directory):
+    """
+    Read a preprocessed file and return a list of lines.
+    
+    Args:
+        file_path: Path to the preprocessed file
+    Returns:
+        List of lines in the preprocessed file
+    """
+    resp = []
+    for f in os.listdir(file_directory):
+        if f.endswith(".txt"):
+            file_path = os.path.join(file_directory, f)
+            with open(file_path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line != "":  # Only add non-empty lines
+                        splits = line.split()
+                        if len(splits) > 4:
+                            resp.append(splits)
+    return resp
+
+
 def replace_punctuation(word):
     """
     Clean the input text by removing punctuation and special characters.

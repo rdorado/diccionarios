@@ -1,5 +1,8 @@
+import math
 import sys
 import os
+
+import heapq
 
 from preprocess import replace_punctuation, stopwords
 
@@ -214,6 +217,7 @@ def main():
             result = result + min(dict1[word]/dic1N, dict2[word]/dic2N)
 
         print(f"Result: {result}")
+
     elif command == "filter":
         if len(sys.argv) != 5:
             sys.exit(1)
@@ -224,6 +228,94 @@ def main():
         minthreshold = int(sys.argv[3])
         maxthreshold = int(sys.argv[4])
         print_filtered(dic, minthreshold=minthreshold, maxthreshold=maxthreshold, skip_stopwords=True)
+
+    elif command == "calculate-tfidf":
+        if len(sys.argv) != 3:
+            print("Usage: python unigrams.py calculate-tfidf <dict_file> <total_documents>")
+            sys.exit(1)
+
+        dict_file = sys.argv[2]
+        
+
+        def compute_tf(doc):
+            """TF: Count of word / total words in document."""
+            tf_dict = {}
+            doc_len = len(doc)
+            for word in doc:
+                tf_dict[word] = tf_dict.get(word, 0) + 1
+            # Normalize by document length
+            for word in tf_dict:
+                tf_dict[word] = tf_dict[word] / float(doc_len)
+            return tf_dict
+
+        def compute_idf(all_docs, vocabulary):
+            """IDF: log(Total Documents / Documents with word)."""
+            idf_dict = {}
+            N = len(all_docs)
+            
+            # Count how many documents contain each word
+            for word in vocabulary:
+                num_docs_with_word = sum(1 for doc in all_docs if word in doc)
+                # Using smoothing (+1) to avoid division by zero errors
+                idf_dict[word] = math.log((N + 1) / (float(num_docs_with_word) + 1)) + 1
+            return idf_dict
+
+        maxdoc = 10
+        currdoc = 0
+        currdocid = 0
+        docs = []
+        vocabulary = []
+        with open(dict_file, 'r', encoding='utf-8') as f:
+            dic = {}
+            for line in f:
+                words = line.strip().split(' ')
+                if len(words) < 10: continue
+                
+                if currdoc == 0:
+                    docs.append(words)
+                    currdocid = len(docs) - 1
+                else:
+                    docs[currdocid].extend(words)
+                
+                currdoc += 1
+
+                if currdoc == maxdoc:
+                    currdoc = 0
+
+                for w in words:
+                    if w not in vocabulary:
+                        vocabulary.append(w)
+        print(docs)
+        idfs = compute_idf(docs, vocabulary)
+
+        tfidf_matrix = []
+
+        for doc in docs:
+            tf = compute_tf(doc)
+            # Map the TF-IDF scores back to the fixed vocabulary order
+            tfidf_vector = [tf.get(word, 0) * idfs[word] for word in vocabulary]
+            tfidf_matrix.append(tfidf_vector)
+
+
+        print(f"Vocabulary: {vocabulary}, Length: {len(vocabulary)}\n")
+        for i, vector in enumerate(tfidf_matrix):
+            #for val in vector:
+
+            doc_wrds_indices = set([vocabulary.index(wrd) for wrd in docs[i]])
+            indexed_list = [(indx, vector[indx]) for indx in doc_wrds_indices]
+            sorted_pairs = sorted(indexed_list, key=lambda x: x[1])
+            #print(sorted_pairs)
+            sorted_pairs = [pair for pair in sorted_pairs if pair[1] > 0]
+            #print(sorted_pairs)
+            # Extract the indices from the first N pairs
+            top_n_indices = [pair[0] for pair in sorted_pairs[-20:]]
+
+            for indx in top_n_indices:
+                
+                print(f"Doc {i+1} Word '{vocabulary[indx]}' TF-IDF: {round(vector[indx], 4)}")
+            #print(f"Doc {i+1} TF-IDF: {[round(val, 4) for val in vector]}")
+
+        print("Number of documents:", len(docs))
     else:
         print(f"Unknown command: {command}")
         help()

@@ -2,30 +2,50 @@ import math
 import random
 from collections import Counter, defaultdict
 
-# -----------------------------
-# 1. Toy corpus & preprocessing
-# -----------------------------
-raw_docs = [
-    "the cat sat on the mat",
-    "the dog sat on the log",
-    "a cat chased the mouse",
-    "the mouse ate the cheese",
-    "dogs and cats like food",
-]
-
 def tokenize(text):
     return text.lower().split()
 
-sentences = [tokenize(d) for d in raw_docs]
+# -----------------------------
+# 4. Inspect states (POS-like)
+# -----------------------------
+def top_words_for_state(hmm, state, id2word, topn=10):
+    probs = hmm.B[state]
+    idx = sorted(range(len(probs)), key=lambda i: probs[i], reverse=True)[:topn]
+    return [(id2word[i], probs[i]) for i in idx]
 
-# Build vocabulary
-word_counts = Counter(w for sent in sentences for w in sent)
-vocab = sorted(word_counts.keys())
-word2id = {w: i for i, w in enumerate(vocab)}
-id2word = {i: w for w, i in word2id.items()}
 
-# Convert sentences to sequences of word IDs
-sequences = [[word2id[w] for w in sent] for sent in sentences]
+#  -----------------------------
+# 6. Heuristics
+#  -----------------------------
+
+stopwords = {"the", "a", "an", "and", "of", "to", "on", "in", "is", "are"}
+
+def state_entropy(B_row):
+    return -sum(p * math.log(p + 1e-12) for p in B_row)
+
+def stopword_mass(B_row, id2word):
+    return sum(B_row[i] for i, w in id2word.items() if w in stopwords)
+
+def avg_word_length(B_row, id2word):
+    return sum(len(id2word[i]) * B_row[i] for i in range(len(B_row)))
+
+def noun_score(B_row, id2word):
+    H = state_entropy(B_row)
+    SW = stopword_mass(B_row, id2word)
+    L = avg_word_length(B_row, id2word)
+
+    # Normalize heuristics into a single score
+    return H + 2.0 * L - 5.0 * SW
+
+
+def pick_noun_state(hmm, id2word):
+    scores = []
+    for s in range(hmm.n_states):
+        score = noun_score(hmm.B[s], id2word)
+        scores.append((score, s))
+    scores.sort(reverse=True)
+    return scores[0][1]   # best state
+
 
 # -----------------------------
 # 2. Simple Multinomial HMM
@@ -216,6 +236,29 @@ class HMM:
 
         return states
 
+
+# -----------------------------
+# 1. Toy corpus & preprocessing
+# -----------------------------
+raw_docs = [
+    "the cat sat on the mat",
+    "the dog sat on the log",
+    "a cat chased the mouse",
+    "the mouse ate the cheese",
+    "dogs and cats like food",
+]
+
+sentences = [tokenize(d) for d in raw_docs]
+
+# Build vocabulary
+word_counts = Counter(w for sent in sentences for w in sent)
+vocab = sorted(word_counts.keys())
+word2id = {w: i for i, w in enumerate(vocab)}
+id2word = {i: w for w, i in word2id.items()}
+
+# Convert sentences to sequences of word IDs
+sequences = [[word2id[w] for w in sent] for sent in sentences]
+
 # -----------------------------
 # 3. Train HMM
 # -----------------------------
@@ -224,14 +267,6 @@ n_obs = len(vocab)
 
 hmm = HMM(n_states=n_states, n_obs=n_obs, seed=42)
 hmm.baum_welch(sequences, n_iter=20)
-
-# -----------------------------
-# 4. Inspect states (POS-like)
-# -----------------------------
-def top_words_for_state(hmm, state, id2word, topn=10):
-    probs = hmm.B[state]
-    idx = sorted(range(len(probs)), key=lambda i: probs[i], reverse=True)[:topn]
-    return [(id2word[i], probs[i]) for i in idx]
 
 print("\nTop words per state:")
 for s in range(n_states):
@@ -246,43 +281,12 @@ test_sent = "the cat ate the cheese"
 test_ids = [word2id[w] for w in tokenize(test_sent)]
 states = hmm.viterbi(test_ids)
 
+print("\n--> States:")
+print(states)
+
 print("\nDecoded states for:", test_sent)
 for w, st in zip(tokenize(test_sent), states):
     print(f"  {w:10s} -> state {st}")
-
-
-#  -----------------------------
-# 6. Heuristics
-#  -----------------------------
-
-stopwords = {"the", "a", "an", "and", "of", "to", "on", "in", "is", "are"}
-
-def state_entropy(B_row):
-    return -sum(p * math.log(p + 1e-12) for p in B_row)
-
-def stopword_mass(B_row, id2word):
-    return sum(B_row[i] for i, w in id2word.items() if w in stopwords)
-
-def avg_word_length(B_row, id2word):
-    return sum(len(id2word[i]) * B_row[i] for i in range(len(B_row)))
-
-def noun_score(B_row, id2word):
-    H = state_entropy(B_row)
-    SW = stopword_mass(B_row, id2word)
-    L = avg_word_length(B_row, id2word)
-
-    # Normalize heuristics into a single score
-    return H + 2.0 * L - 5.0 * SW
-
-
-def pick_noun_state(hmm, id2word):
-    scores = []
-    for s in range(hmm.n_states):
-        score = noun_score(hmm.B[s], id2word)
-        scores.append((score, s))
-    scores.sort(reverse=True)
-    return scores[0][1]   # best state
-
 
 noun_state = pick_noun_state(hmm, id2word)
 print("Detected noun state:", noun_state)

@@ -176,3 +176,51 @@ python src/trigrams.py find-word-clusters ./output/step1.rules ./output/merged/g
 
 
 
+## Graphs
+
+python src/graph.py create ./output/merged/newspapers.tagged
+
+
+### Step 1: preprocess batch
+python src/preprocess.py preprocess-batch ./data/raw/gutenberg output/gutenberg/preprocess
+
+python src/preprocess.py preprocess-batch ./data/raw/wiki output/wiki/preprocess
+
+python src/preprocess.py preprocess-batch ./data/raw/newspapers output/newspapers/preprocess
+
+### Step 2a: tag batch
+python src/tagger.py tag-batch ./output/preprocess/gutenberg ./output/tagged/gutenberg
+
+python src/tagger.py tag-batch ./output/wiki/preprocess ./output/wiki/tagged
+
+python src/tagger.py tag-batch ./output/newspapers/preprocess ./output/newspapers/tagged
+
+### Step 2b:  merge tags
+
+python src/tagger.py merge ./output/tagged/gutenberg ./output/merged/gutenberg.tagged
+
+python src/tagger.py merge ./output/newspapers/tagged ./output/merged/newspapers.tagged
+
+### Step 3a: tritags batch
+python src/trigrams.py create-batch ./output/tagged/gutenberg ./output/tritags/gutenberg
+
+python src/trigrams.py create-batch ./output/newspapers/tagged ./output/newspapers/tritags
+
+### Step 3b: tritags merge
+python src/trigrams.py merge-batch ./output/tritags/gutenberg ./output/merged/gutenberg.tritags
+
+python src/trigrams.py merge-batch ./output/newspapers/tritags ./output/merged/newspapers.tritags
+
+### Step 4: find rules
+python src/trigrams.py find-trigram-rules ./output/merged/gutenberg.tritags ./output/step1.rules
+
+python src/trigrams.py find-trigram-rules ./output/merged/newspapers.tritags ./output/step1.rules 
+
+### Step 5: find word clusters
+python src/trigrams.py find-word-clusters ./output/step1.rules ./output/merged/gutenberg.tagged ./output/setp2.clusters
+
+python src/trigrams.py find-word-clusters ./output/step1.rules ./output/merged/newspapers.tagged ./output/setp2.clusters
+
+
+
+
