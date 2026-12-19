@@ -3,8 +3,12 @@ from pathlib import Path
 import pandas as pd
 
 from strategies.ward import WardStrategy
-from experiments.runner import run_experiments
-
+from strategies.brown import BrownClusteringNounStrategy
+from strategies.frame import FrequentFrameNounStrategy
+from strategies.hmmgibs import BayesianHMMNounStrategy
+from strategies.ppmiward import PPMISVDWardStrategy
+from experiments import many_to_many
+from experiments import many_to_one
 
 # --------------------------------------------------
 # Configuration
@@ -134,6 +138,59 @@ def create_experiments():
             )
         })
 
+    for n_clusters in [5, 10, 15, 20, 30, 40]:
+
+        experiments.append({
+            "name": f"brown_k{n_clusters}",
+            "strategy": BrownClusteringNounStrategy(
+                num_clusters=n_clusters
+            )
+        })
+
+    # 1. Pure PPMI without SVD or suffixes (direct comparison against raw-count Ward)
+    experiments.append({
+        "name": f"ppmi_ward_k20",
+        "strategy": PPMISVDWardStrategy(
+            num_clusters=20, svd_components=0, include_suffixes=False
+        )
+    })
+
+    # 2. PPMI + SVD smoothing (handles sparse contexts on your 673-word eval set)
+    experiments.append({
+        "name": f"ppmi_svd30_ward_k20",
+        "strategy": PPMISVDWardStrategy(
+            num_clusters=20, svd_components=30, include_suffixes=False
+        )
+    })
+
+    # 3. PPMI + SVD + Character Suffixes (syntactic + morphological cues
+    experiments.append({
+        "name": f"ppmi_svd30_suf_ward_k20",
+        "strategy": PPMISVDWardStrategy(
+            num_clusters=20, svd_components=30, include_suffixes=True, suffix_weight=0.5
+        )
+    })
+
+    experiments.append({
+        "name": f"ppmi_svd30_suf_ward_k30",
+        "strategy": PPMISVDWardStrategy(
+            num_clusters=30, svd_components=30, include_suffixes=True, suffix_weight=0.5
+        )
+    })
+
+    experiments.append({
+        "name": f"frame",
+        "strategy": FrequentFrameNounStrategy(
+            seed_nouns=["dog", "car", "book"]
+        )
+    })
+
+    experiments.append({
+        "name": f"hmmgibs",
+        "strategy": BayesianHMMNounStrategy()
+    });
+
+    
     return experiments
 
 
@@ -210,7 +267,16 @@ def main():
         for word in evaluation_words
     ]
 
-    results = run_experiments(
+    '''
+    results = many_to_many.run_experiments(
+        experiments=experiments,
+        train_corpus=train_sentences,
+        evaluation_words=evaluation_words,
+        gold_labels=gold_labels
+    )
+    '''
+
+    results = many_to_one.run_many_to_one_experiments(
         experiments=experiments,
         train_corpus=train_sentences,
         evaluation_words=evaluation_words,
