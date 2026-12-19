@@ -2,3 +2,5 @@
 .github/
 __pycache__
 __init__.py
+output
+results
